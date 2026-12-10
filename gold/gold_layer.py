@@ -133,26 +133,6 @@ orders_sla = orders.withColumn(
     .otherwise("Late"),
 )
 
-# --- order-level total value (sum of price+freight across all items in the order) ---
-order_totals = (
-    oi_valid.withColumn("line_total", F.col("price") + F.col("freight_value"))
-    .groupBy("order_id")
-    .agg(F.sum("line_total").alias("order_total_value"))
-)
-
-# --- delivery SLA status ---
-orders_sla = orders.withColumn(
-    "delivery_sla_status",
-    F.when(F.col("order_delivered_customer_date").isNull() & (F.col("order_status") == "canceled"), "Canceled")
-    .when(F.col("order_delivered_customer_date").isNull(), "Pending")
-    .when(
-        F.col("order_delivered_customer_date")
-        <= F.date_add(F.col("order_estimated_delivery_date"), SLA_BUFFER_DAYS),
-        "On Time",
-    )
-    .otherwise("Late"),
-)
-
 
 # COMMAND ----------
 
