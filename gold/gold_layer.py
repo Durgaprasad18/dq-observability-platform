@@ -54,10 +54,12 @@ def write_to_quarantine(df, table_name, check_name, column_name, reason_col="fai
 
 def log_completeness(gold_table_name, silver_count, gold_count):
     diff = silver_count - gold_count
+    if diff == 0:
+        return
     row = spark.createDataFrame(
         [(gold_table_name, "completeness_check", "row_count",
           f'{{"silver_count": {silver_count}, "gold_count": {gold_count}, "diff": {diff}}}',
-          "silver_to_gold row count mismatch" if diff != 0 else "counts match")],
+          "silver_to_gold row count mismatch")],
         ["table_name", "check_name", "column_name", "failed_record", "failure_reason"],
     ).withColumn("processed_date", F.current_timestamp())
     row.write.mode("append").saveAsTable(f"{CATALOG}.silver.quarantine")
