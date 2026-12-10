@@ -48,9 +48,7 @@ dq-observability-platform/
 ├── bronze/
 │   ├── DDL Script.ipynb
 │   └── landing_to_bronze.ipynb
-│   └── README or landing setup notes (TODO: verify)
 │
-│   
 ├── silver/
 │   └── bronze_to_silver.py
 ├── gold/
