@@ -17,6 +17,3 @@
 
 6. **Unify the two `write_to_quarantine` helpers**
    - *Rationale*: Silver and gold layer versions currently have differing function signatures; unifying them simplifies quarantine logging across layers.
-
-7. **Fix false-positive completeness mismatches in `log_completeness`**
-   - *Rationale*: The current comparison of `order_items.count()` (Silver) vs `fact_orders` (Gold) counts can report mismatches because `oi_valid` drops rows failing the (commented-out) referential check, and `fact_orders` uses an inner join to `orders`. This logic requires redesign or documentation of the known discrepancy.
