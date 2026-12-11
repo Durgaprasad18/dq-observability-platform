@@ -22,6 +22,6 @@ st.markdown(
 )
 
 st.info(
-    "Connection uses env vars DATABRICKS_SERVER_HOSTNAME / DATABRICKS_HTTP_PATH / "
-    "DATABRICKS_TOKEN. See db_utils.py for setup."
+    "Connection uses the Databricks SDK default authentication (CLI profile, environment variables, or the app's service principal) plus the DATABRICKS_HTTP_PATH environment variable."
+    "See db_utils.py for setup."
 )
