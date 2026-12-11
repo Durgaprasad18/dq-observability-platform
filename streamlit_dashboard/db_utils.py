@@ -45,11 +45,11 @@ def get_connection():
     )
 
 
-def run_query(query: str, params: tuple = None):
-    """Run a SQL query, return list of dict rows."""
+def run_query(query: str, params: dict = None):
+    """Run a SQL query, return list of dict rows. params is a dict for named placeholders (e.g., :run_date)."""
     conn = get_connection()
     with conn.cursor() as cursor:
-        cursor.execute(query, params) if params else cursor.execute(query)
+        cursor.execute(query, params or {})
         columns = [desc[0] for desc in cursor.description]
         rows = cursor.fetchall()
         return [dict(zip(columns, row)) for row in rows]

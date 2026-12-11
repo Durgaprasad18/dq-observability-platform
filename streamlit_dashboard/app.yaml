@@ -7,4 +7,4 @@ command:
 
 env:
   - name: DATABRICKS_HTTP_PATH
-    value: "/sql/1.0/warehouses/8548e2eb89665ad5"
+    value: "/sql/1.0/warehouses/<YOUR_WAREHOUSE_ID>"

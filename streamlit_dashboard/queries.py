@@ -21,7 +21,7 @@ from db_utils import run_query
 CATALOG = "project01_databricks01"
 
 
-def _df(query: str, params: tuple = None) -> pd.DataFrame:
+def _df(query: str, params: dict = None) -> pd.DataFrame:
     rows = run_query(query, params)
     return pd.DataFrame(rows)
 
@@ -32,16 +32,25 @@ def _df(query: str, params: tuple = None) -> pd.DataFrame:
 
 @st.cache_data(ttl=300)
 def get_quarantine_diagnosis(run_date: str = None) -> pd.DataFrame:
-    where = f"WHERE run_date = '{run_date}'" if run_date else ""
-    q = f"""
-        SELECT table_name, check_name, column_name, failure_count,
-               root_cause, category, suggested_fix, confidence,
-               llm_call_status, run_date, diagnosed_at
-        FROM {CATALOG}.silver.quarantine_diagnosis
-        {where}
-        ORDER BY failure_count DESC
-    """
-    return _df(q)
+    if run_date:
+        q = f"""
+            SELECT table_name, check_name, column_name, failure_count,
+                   root_cause, category, suggested_fix, confidence,
+                   llm_call_status, run_date, diagnosed_at
+            FROM {CATALOG}.silver.quarantine_diagnosis
+            WHERE run_date = :run_date
+            ORDER BY failure_count DESC
+        """
+        return _df(q, {"run_date": run_date})
+    else:
+        q = f"""
+            SELECT table_name, check_name, column_name, failure_count,
+                   root_cause, category, suggested_fix, confidence,
+                   llm_call_status, run_date, diagnosed_at
+            FROM {CATALOG}.silver.quarantine_diagnosis
+            ORDER BY failure_count DESC
+        """
+        return _df(q)
 
 
 @st.cache_data(ttl=300)
@@ -52,7 +61,7 @@ def get_diagnosis_errors() -> pd.DataFrame:
         WHERE llm_call_status LIKE 'error%'
         ORDER BY run_date DESC
     """
-    return _df(q)
+    return _df(q, {})
 
 
 @st.cache_data(ttl=300)
@@ -82,7 +91,7 @@ def get_mean_time_to_diagnosis() -> pd.DataFrame:
         WHERE d.diagnosed_at IS NOT NULL
         ORDER BY d.run_date DESC
     """
-    return _df(q)
+    return _df(q, {})
 
 
 @st.cache_data(ttl=300)
@@ -93,21 +102,21 @@ def get_quarantine_trend() -> pd.DataFrame:
         GROUP BY DATE(processed_date), table_name
         ORDER BY run_date
     """
-    return _df(q)
+    return _df(q, {})
 
 
 @st.cache_data(ttl=300)
 def get_job_run_status(limit_days: int = 14) -> pd.DataFrame:
     """UNVERIFIED table name — confirm system.lakeflow.job_run_timeline exists
     in your workspace (Catalog Explorer -> system -> lakeflow) before trusting."""
-    q = f"""
+    q = """
         SELECT job_id, run_id, period_start_time, period_end_time,
                result_state, trigger_type
         FROM system.lakeflow.job_run_timeline
-        WHERE period_start_time >= date_sub(current_date(), {limit_days})
+        WHERE period_start_time >= date_sub(current_date(), :limit_days)
         ORDER BY period_start_time DESC
     """
-    return _df(q)
+    return _df(q, {"limit_days": limit_days})
 
 
 # ---------------------------------------------------------------------------
@@ -121,7 +130,7 @@ def get_sla_compliance() -> pd.DataFrame:
         FROM {CATALOG}.gold.fact_orders
         GROUP BY delivery_sla_status
     """
-    return _df(q)
+    return _df(q, {})
 
 
 @st.cache_data(ttl=300)
@@ -135,7 +144,7 @@ def get_sla_compliance_trend() -> pd.DataFrame:
         GROUP BY DATE(order_purchase_timestamp), delivery_sla_status
         ORDER BY order_date
     """
-    return _df(q)
+    return _df(q, {})
 
 
 @st.cache_data(ttl=300)
@@ -149,7 +158,7 @@ def get_table_health() -> pd.DataFrame:
         GROUP BY table_name, run_date
         ORDER BY run_date DESC
     """
-    return _df(q)
+    return _df(q, {})
 
 
 # ---------------------------------------------------------------------------
@@ -163,7 +172,7 @@ def get_seller_payout_summary() -> pd.DataFrame:
         FROM {CATALOG}.gold.dim_sellers
         ORDER BY total_payout DESC
     """
-    return _df(q)
+    return _df(q, {})
 
 
 @st.cache_data(ttl=300)
@@ -178,20 +187,27 @@ def get_revenue_summary() -> pd.DataFrame:
         GROUP BY DATE(order_purchase_timestamp)
         ORDER BY order_date
     """
-    return _df(q)
+    return _df(q, {})
 
 
 @st.cache_data(ttl=300)
 def get_todays_trust_score(run_date: str = None) -> dict:
     """Simple trust badge: total failures today vs a threshold. Threshold is
     arbitrary (50) — pick a real number based on your typical daily volume."""
-    where = f"WHERE run_date = '{run_date}'" if run_date else "WHERE run_date = current_date()"
-    q = f"""
-        SELECT SUM(failure_count) AS total_failures
-        FROM {CATALOG}.silver.quarantine_diagnosis
-        {where}
-    """
-    rows = run_query(q)
+    if run_date:
+        q = f"""
+            SELECT SUM(failure_count) AS total_failures
+            FROM {CATALOG}.silver.quarantine_diagnosis
+            WHERE run_date = :run_date
+        """
+        rows = run_query(q, {"run_date": run_date})
+    else:
+        q = f"""
+            SELECT SUM(failure_count) AS total_failures
+            FROM {CATALOG}.silver.quarantine_diagnosis
+            WHERE run_date = current_date()
+        """
+        rows = run_query(q, {})
     total = rows[0]["total_failures"] if rows and rows[0]["total_failures"] is not None else 0
     return {"total_failures": total, "trustworthy": total < 50}
 
@@ -201,11 +217,11 @@ def get_cost_per_run(limit_days: int = 14) -> pd.DataFrame:
     """UNVERIFIED table name — confirm system.billing.usage is enabled
     (Catalog Explorer -> system -> billing) and check column names match
     your workspace before trusting this query."""
-    q = f"""
+    q = """
         SELECT usage_date, sku_name, SUM(usage_quantity) AS dbu_quantity
         FROM system.billing.usage
-        WHERE usage_date >= date_sub(current_date(), {limit_days})
+        WHERE usage_date >= date_sub(current_date(), :limit_days)
         GROUP BY usage_date, sku_name
         ORDER BY usage_date DESC
     """
-    return _df(q)
+    return _df(q, {"limit_days": limit_days})

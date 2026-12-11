@@ -54,10 +54,12 @@ def write_to_quarantine(df, table_name, check_name, column_name, reason_col="fai
 
 def log_completeness(gold_table_name, silver_count, gold_count):
     diff = silver_count - gold_count
+    if diff == 0:
+        return
     row = spark.createDataFrame(
         [(gold_table_name, "completeness_check", "row_count",
           f'{{"silver_count": {silver_count}, "gold_count": {gold_count}, "diff": {diff}}}',
-          "silver_to_gold row count mismatch" if diff != 0 else "counts match")],
+          "silver_to_gold row count mismatch")],
         ["table_name", "check_name", "column_name", "failed_record", "failure_reason"],
     ).withColumn("processed_date", F.current_timestamp())
     row.write.mode("append").saveAsTable(f"{CATALOG}.silver.quarantine")
@@ -111,26 +113,6 @@ unmatched = oi_checked.filter("missing_order OR missing_product OR missing_selle
 oi_valid = oi_checked.filter("NOT (missing_order OR missing_product OR missing_seller)").select(
     "oi.order_id", "order_item_id", "product_id", "seller_id",
     "shipping_limit_date", "price", "freight_value",
-)
-
-# --- order-level total value (sum of price+freight across all items in the order) ---
-order_totals = (
-    oi_valid.withColumn("line_total", F.col("price") + F.col("freight_value"))
-    .groupBy("order_id")
-    .agg(F.sum("line_total").alias("order_total_value"))
-)
-
-# --- delivery SLA status ---
-orders_sla = orders.withColumn(
-    "delivery_sla_status",
-    F.when(F.col("order_delivered_customer_date").isNull() & (F.col("order_status") == "canceled"), "Canceled")
-    .when(F.col("order_delivered_customer_date").isNull(), "Pending")
-    .when(
-        F.col("order_delivered_customer_date")
-        <= F.date_add(F.col("order_estimated_delivery_date"), SLA_BUFFER_DAYS),
-        "On Time",
-    )
-    .otherwise("Late"),
 )
 
 # --- order-level total value (sum of price+freight across all items in the order) ---
